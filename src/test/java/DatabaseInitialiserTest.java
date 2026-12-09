@@ -6,6 +6,7 @@ import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
+//TODO: Add init tests for addresses and jobs tables
 public class DatabaseInitialiserTest {
     private final String url = "jdbc:sqlite:init_test.sqlite";
 

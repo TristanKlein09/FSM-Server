@@ -1,0 +1,94 @@
+import database.implementations.SQLDatabaseInitialiser;
+import database.interfaces.DatabaseInitialiser;
+import jobs.implementation.JobService;
+import jobs.interfaces.JobServiceInterface;
+import login.AuthService;
+import models.login.Permissions;
+import models.login.User;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+import util.Util;
+
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.sql.SQLException;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+
+public class JobTest {
+    private final String url = "jdbc:sqlite:init_test.sqlite";
+
+    @BeforeEach
+    void setUp() throws Exception {
+        TestHelper.resetDatabase(this.url);
+        //Create two default users
+        AuthService authService = new AuthService();
+        authService.registerUser(new User("admin", Util.hashPlainText("admin"), "Admin", "Admin", Permissions.ADMIN));
+        authService.registerUser(new User("technician", Util.hashPlainText("technician"), "Technician", "Technician", Permissions.TECHNICIAN));
+
+        //Delete any forms that may be left over from the previous tests
+        Files.deleteIfExists(Path.of("data/forms/TestForm.json"));
+        Files.deleteIfExists(Path.of("data/forms/testForm.json"));
+        Files.deleteIfExists(Path.of("data/forms/test_form.json"));
+
+    }
+
+    @Test
+    @DisplayName("J1: Create a job from valid data (valid)")
+    void createValidJob() throws Exception {
+        DatabaseInitialiser init = new SQLDatabaseInitialiser();
+        init.initDatabase();
+
+        JobServiceInterface jobService = new JobService();
+        String jobContent = """
+                {
+                    "title": "Test Job",
+                    "description": "Test description",
+                    "address_line_1": "Test address line 1",
+                    "address_line_2": "Test address line 2",
+                    "city": "Test city",
+                    "post_code": "Test post code",
+                    "priority": "Test priority",
+                    "status": "Test status",
+                    "scheduled_start_time": "2026-12-05 09:00:00",
+                    "scheduled_end_time": "2026-12-05 11:00:00",
+                    "actual_start_time": "2026-12-05 09:00:00",
+                    "actual_end_time": "2026-12-05 11:00:00",
+                    "assigned_to": "technician",
+                    "created_by": "admin",
+                    "form_name": "TestForm"
+                }""";
+
+        String form = """
+            {
+                "form_name": "TestForm"
+            }
+            """;
+
+        jobService.createJob(jobContent, form);
+
+        //Asserts for just the job db
+        assertEquals("Test Job", TestHelper.getValueFromDb(this.url,"SELECT title FROM jobs"));
+        assertEquals("Test description", TestHelper.getValueFromDb(this.url, "SELECT description FROM jobs"));
+        assertEquals("Test priority", TestHelper.getValueFromDb(this.url, "SELECT priority FROM jobs"));
+        assertEquals("Test status", TestHelper.getValueFromDb(this.url, "SELECT status FROM jobs"));
+        assertEquals("2026-12-05 09:00:00", TestHelper.getValueFromDb(this.url, "SELECT scheduled_start_time FROM jobs"));
+        assertEquals("2026-12-05 11:00:00", TestHelper.getValueFromDb(this.url, "SELECT scheduled_end_time FROM jobs"));
+        assertEquals("2026-12-05 09:00:00", TestHelper.getValueFromDb(this.url, "SELECT actual_start_time FROM jobs"));
+        assertEquals("2026-12-05 11:00:00", TestHelper.getValueFromDb(this.url, "SELECT actual_end_time FROM jobs"));
+        assertEquals(
+                TestHelper.getValueFromDb(this.url, "SELECT user_id FROM userLogins WHERE username = 'technician'"),
+                TestHelper.getValueFromDb(this.url, "SELECT assigned_to FROM jobs"));
+        assertEquals(
+                TestHelper.getValueFromDb(this.url, "SELECT user_id FROM userLogins WHERE username = 'admin'"),
+                TestHelper.getValueFromDb(this.url, "SELECT created_by FROM jobs"));
+        assertEquals("TestForm", TestHelper.getValueFromDb(this.url, "SELECT form_name FROM jobs"));
+
+        //Asserts for the address db
+        assertEquals( "Test address line 1", TestHelper.getValueFromDb(this.url, "SELECT address_line_1 FROM addresses"));
+        assertEquals( "Test address line 2", TestHelper.getValueFromDb(this.url, "SELECT address_line_2 FROM addresses"));
+        assertEquals( "Test city", TestHelper.getValueFromDb(this.url, "SELECT city FROM addresses"));
+        assertEquals( "Test post code", TestHelper.getValueFromDb(this.url, "SELECT post_code FROM addresses"));
+    }
+}

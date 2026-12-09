@@ -20,7 +20,8 @@ public class FormsTest {
     @BeforeEach
     void setUp() throws IOException {
         Files.deleteIfExists(Path.of("data/forms/TestForm.json"));
-        Files.deleteIfExists(Path.of("data/forms"));
+        Files.deleteIfExists(Path.of("data/forms/testForm.json"));
+        Files.deleteIfExists(Path.of("data/forms/test_form.json"));
 
         StorageService storageService = new LocalStorageService();
         storageService.init();

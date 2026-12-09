@@ -56,6 +56,8 @@ public class TestHelper {
 
 
             //Deleting the tables if they exist
+            statement.execute("DROP TABLE IF EXISTS jobs");
+            statement.execute("DROP TABLE IF EXISTS addresses");
             statement.execute("DROP TABLE IF EXISTS userLogins");
             statement.execute("DROP TABLE IF EXISTS users");
 

@@ -69,7 +69,7 @@ public class SQLDatabaseInitialiser implements DatabaseInitialiser {
                     "(job_id INTEGER PRIMARY KEY AUTOINCREMENT," +
                     "title TEXT NOT NULL," +
                     "description TEXT," +
-                    "address TEXT NOT NULL," +
+                    "address INTEGER NOT NULL," +
                     "priority TEXT NOT NULL," +
                     "status TEXT NOT NULL," +
                     "scheduled_start_time DATETIME NOT NULL," +
