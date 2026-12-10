@@ -7,8 +7,8 @@ public interface JobServiceInterface {
     public void createJob(String content, String form);
 
 
-    //Update a job based on certain metrics
-    public void updateJob();
+    //Update a job - the full content will be passed through as a JSON string, so it is only overwriting the whole job
+    public void updateJob(String content);
 
     //Get job info
     public void getJob(String name);
