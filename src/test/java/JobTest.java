@@ -1,3 +1,6 @@
+import com.google.gson.JsonElement;
+import com.google.gson.JsonObject;
+import com.google.gson.JsonParser;
 import database.implementations.SQLDatabaseInitialiser;
 import database.interfaces.DatabaseInitialiser;
 import jobs.implementation.JobService;
@@ -179,5 +182,53 @@ public class JobTest {
         assertEquals( "Updated Test address line 2", TestHelper.getValueFromDb(this.url, "SELECT address_line_2 FROM addresses"));
         assertEquals( "Updated Test city", TestHelper.getValueFromDb(this.url, "SELECT city FROM addresses"));
         assertEquals( "Updated Test post code", TestHelper.getValueFromDb(this.url, "SELECT post_code FROM addresses"));
+    }
+
+    @Test
+    @Order(3)
+    @DisplayName("J3: Get a job from valid data (valid)")
+    void getValidJob() throws Exception {
+        DatabaseInitialiser init = new SQLDatabaseInitialiser();
+        init.initDatabase();
+
+        //Creating the initial job first to be updated later
+        JobServiceInterface jobService = new JobService();
+        String jobContent = """
+                {
+                    "title": "Test Job",
+                    "description": "Test description",
+                    "address_line_1": "Test address line 1",
+                    "address_line_2": "Test address line 2",
+                    "city": "Test city",
+                    "post_code": "Test post code",
+                    "priority": "Test priority",
+                    "status": "Test status",
+                    "scheduled_start_time": "2026-12-05 09:00:00",
+                    "scheduled_end_time": "2026-12-05 11:00:00",
+                    "actual_start_time": "2026-12-05 09:00:00",
+                    "actual_end_time": "2026-12-05 11:00:00",
+                    "assigned_to": "technician",
+                    "created_by": "admin",
+                    "form_name": "TestForm"
+                }""";
+
+        String form = """
+            {
+                "form_name": "TestForm"
+            }
+            """;
+
+        jobService.createJob(jobContent, form);
+
+        //Get the job from the database`
+        String jobResult = jobService.getJob("Test Job");
+
+        //Convert both to json objects. The order of the elements and formatting may be slightly different, but the
+        //content should still be the same
+        JsonObject expectedJobElement = JsonParser.parseString(jobContent).getAsJsonObject();
+        JsonObject actualJobElement = JsonParser.parseString(jobResult).getAsJsonObject();
+
+
+        assertEquals(expectedJobElement, actualJobElement);
     }
 }

@@ -2,7 +2,9 @@ package jobs.implementation;
 
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
+import database.exceptions.ItemNotFoundException;
 import database.implementations.SQLDatabaseConnectionProvider;
+import database.interfaces.DatabaseConnectionProvider;
 import forms.implementation.FormService;
 import forms.interfaces.FormServiceInterface;
 import jobs.interfaces.JobServiceInterface;
@@ -14,15 +16,14 @@ import java.sql.SQLException;
 
 public class JobService implements JobServiceInterface {
 
-    //Create a job - SQL statement
-    //Adds a job to the database
-    //Associates a certain form with it
-    //Job is in json for:
-    //{
-    //    title:
-    //}
+    /**
+     * Creates a job in the database. It takes the full content of the job in JSON format as a String and adds the
+     * address and job into separate tables that are linked together.
+     * @param jobContent Contents of the job in JSON format but as a String
+     * @param form Contents of the form in JSON format but as a String
+     */
     @Override
-    public void createJob(String jobContent, String form) {
+    public void createJob(String jobContent, String form) throws ItemNotFoundException {
         //Convert to JSON - will be easier to get values and store them in the database
         JsonObject jobJsonObject = JsonParser.parseString(jobContent).getAsJsonObject();
         JsonObject formJsonObject = JsonParser.parseString(form).getAsJsonObject();
@@ -58,7 +59,7 @@ public class JobService implements JobServiceInterface {
             ResultSet rsAssignedId = prepStmtAssigned.executeQuery();
             //Debugging
             if (!rsAssignedId.next()) {
-                throw new SQLException("Assigned user not found");
+                throw new ItemNotFoundException("Assigned user not found");
             }
             int assignedId = rsAssignedId.getInt("user_id");
 
@@ -69,7 +70,7 @@ public class JobService implements JobServiceInterface {
             prepStmtCreated.setString(1, jobJsonObject.get("created_by").getAsString());
             ResultSet rsCreatedId = prepStmtCreated.executeQuery();
             if (!rsCreatedId.next()) {
-                throw new SQLException("Creating user not found");
+                throw new ItemNotFoundException("Creating user not found");
             }
             int createdId = rsCreatedId.getInt("user_id");
 
@@ -123,7 +124,7 @@ public class JobService implements JobServiceInterface {
      * @param jobContent Contents of the new job in JSON format but as a String.
      */
     @Override
-    public void updateJob(String jobContent) {
+    public void updateJob(String jobContent) throws ItemNotFoundException {
         //Convert to JSON - will be easier to get values and store them in the database
         JsonObject jobJsonObject = JsonParser.parseString(jobContent).getAsJsonObject();
 
@@ -159,7 +160,7 @@ public class JobService implements JobServiceInterface {
             ResultSet rsAssignedId = prepStmtAssigned.executeQuery();
             //Debugging
             if (!rsAssignedId.next()) {
-                throw new SQLException("Assigned user not found");
+                throw new ItemNotFoundException("Assigned user not found");
             }
             int assignedId = rsAssignedId.getInt("user_id");
 
@@ -170,7 +171,7 @@ public class JobService implements JobServiceInterface {
             prepStmtCreated.setString(1, jobJsonObject.get("created_by").getAsString());
             ResultSet rsCreatedId = prepStmtCreated.executeQuery();
             if (!rsCreatedId.next()) {
-                throw new SQLException("Creating user not found");
+                throw new ItemNotFoundException("Creating user not found");
             }
             int createdId = rsCreatedId.getInt("user_id");
 
@@ -210,8 +211,89 @@ public class JobService implements JobServiceInterface {
 
     }
 
-    @Override
-    public void getJob(String name) {
+    //Reverses takes the information from the database and returns it as a JSON string
 
+    /**
+     *
+     * @param name
+     * @throws ItemNotFoundException If the job with the given name is not found in the database, this exception is thrown.
+     */
+    @Override
+    public String getJob(String name) throws ItemNotFoundException {
+        JsonObject jsonJob = new JsonObject();
+
+        //Establish a connection to the database
+        try {
+            DatabaseConnectionProvider connectionProvider = new SQLDatabaseConnectionProvider();
+            Connection connection = connectionProvider.connectToDb(SQLDatabaseConnectionProvider.dbUrl);
+
+            //Get the job information from the jobs table
+            String getJob = "SELECT * FROM jobs WHERE title = ?";
+            PreparedStatement prepStmtJob = connection.prepareStatement(getJob);
+            prepStmtJob.setString(1, name);
+            ResultSet rsJob = prepStmtJob.executeQuery();
+
+            //The job was not found
+            if (!rsJob.next()) {
+                throw new ItemNotFoundException("Job with title '" + name + "' not found in the database.");
+            }
+
+            //Adding the properties to the JSON object from the jobs table
+            jsonJob.addProperty("title", rsJob.getString("title"));
+            jsonJob.addProperty("description", rsJob.getString("description"));
+            jsonJob.addProperty("priority", rsJob.getString("priority"));
+            jsonJob.addProperty("status", rsJob.getString("status"));
+            jsonJob.addProperty("scheduled_start_time", rsJob.getString("scheduled_start_time"));
+            jsonJob.addProperty("scheduled_end_time", rsJob.getString("scheduled_end_time"));
+            jsonJob.addProperty("actual_start_time", rsJob.getString("actual_start_time"));
+            jsonJob.addProperty("actual_end_time", rsJob.getString("actual_end_time"));
+            jsonJob.addProperty("form_name", rsJob.getString("form_name"));
+
+            //Get the usernames of the assigned_to and created_by users from the ids from the userLogins table
+            String getAssignedTo = "SELECT username FROM userLogins WHERE user_id = ?";
+            PreparedStatement prepStmtAssignedTo = connection.prepareStatement(getAssignedTo);
+            prepStmtAssignedTo.setInt(1, rsJob.getInt("assigned_to"));
+            ResultSet rsAssignedTo = prepStmtAssignedTo.executeQuery();
+            if (!rsAssignedTo.next()) {
+                throw new ItemNotFoundException("Assigned user with ID '" + rsJob.getInt("assigned_to") + "' not found in the database.");
+            }
+            jsonJob.addProperty("assigned_to", rsAssignedTo.getString("username"));
+
+            String getCreatedBy = "SELECT username FROM userLogins WHERE user_id = ?";
+            PreparedStatement prepStmtCreatedBy = connection.prepareStatement(getCreatedBy);
+            prepStmtCreatedBy.setInt(1, rsJob.getInt("created_by"));
+            ResultSet rsCreatedBy = prepStmtCreatedBy.executeQuery();
+            if (!rsCreatedBy.next()) {
+                throw new ItemNotFoundException("Created user with ID '" + rsJob.getInt("created_by") + "' not found in the database.");
+            }
+            jsonJob.addProperty("created_by", rsCreatedBy.getString("username"));
+
+            //Get the address information linked to the job from the addresses table
+            int addressId = rsJob.getInt("address");
+            String getAddress = "SELECT * FROM addresses WHERE address_id = ?";
+            PreparedStatement prepStmtAddress = connection.prepareStatement(getAddress);
+            prepStmtAddress.setInt(1, addressId);
+            ResultSet rsAddress = prepStmtAddress.executeQuery();
+
+            //The address was not found - this is unlikely to happen if database operation are done correctly
+            if (!rsAddress.next()) {
+                throw new ItemNotFoundException("Address with ID '" + addressId + "' not found in the database.");
+            }
+
+            //Adding the properties to the JSON object from the addresses table
+            jsonJob.addProperty("address_line_1", rsAddress.getString("address_line_1"));
+            jsonJob.addProperty("address_line_2", rsAddress.getString("address_line_2"));
+            jsonJob.addProperty("city", rsAddress.getString("city"));
+            jsonJob.addProperty("post_code", rsAddress.getString("post_code"));
+
+            prepStmtAddress.close();
+            prepStmtJob.close();
+            connection.close();
+
+        } catch (SQLException e) {
+            e.printStackTrace();
+        }
+
+        return jsonJob.toString();
     }
 }
