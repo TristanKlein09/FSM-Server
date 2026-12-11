@@ -1,9 +1,20 @@
 package server;
 
+import com.google.gson.JsonObject;
+import com.google.gson.JsonParser;
+import database.exceptions.ItemNotFoundException;
+import forms.implementation.FormService;
+import forms.interfaces.FormServiceInterface;
+import jobs.implementation.JobService;
+import jobs.interfaces.JobServiceInterface;
 import models.network.HttpRequest;
+import models.network.HttpStatus;
 import models.network.response.Response;
+import server.exceptions.MethodNotAllowedException;
 
 import java.io.BufferedReader;
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 import java.sql.SQLException;
 import java.util.concurrent.ExecutionException;
 
@@ -23,40 +34,94 @@ public class Router {
      * @throws ExecutionException
      * @throws InterruptedException
      */
-    public Response routeRequest(HttpRequest request) throws SQLException, ExecutionException, InterruptedException {
+    public Response routeRequest(HttpRequest request) throws SQLException, ExecutionException, InterruptedException, IOException {
         HttpServer server = HttpServer.getInstance();
         String target = request.getTarget();
         Response response = null;
 
-        switch (target) {
-            case "/models/login":
-                if (request.getMethod().equals("POST")) { //Only allow POST requests to login
-                    response = server.userLogin(request);
-                } else {
-                    response = server.methodNotAllowed(request);
-                }
-                break;
-            case "/models/registerUser":
-                if (request.getMethod().equals("POST")) { //Only allow POST requests to registerUser
-                    response = server.registerUser(request);
-                } else {
-                    response = server.methodNotAllowed(request);
-                }
-                break;
-            case "/models/checkConnection":
-                if (request.getMethod().equals("GET")) { //Only allow GET requests to checkConnection
-                    response = server.checkConnectionResponse();
-                } else {
-                    response = server.methodNotAllowed(request);
-                }
-                break;
-            default:
-                System.out.println("Error in Router.routeRequest(): Unrecognised target");
-                System.out.println(target);
-                response = server.unrecognisedTarget(target);
-        }
+        try {
+            //Route for forms and jobs. We put these first as they are more likely to be used than the other ones
+            if (target.startsWith("/modles/forms/")) {
+                FormServiceInterface formService = new FormService();
 
-        return response;
+                if (request.getMethod().equals("GET")) { //Get a form
+                    String form = formService.requestForm(target.substring(target.lastIndexOf("/") + 1));
+
+                    response = new Response.Builder()
+                            .status(HttpStatus.OK).contentType("application/json")
+                            .body(form.getBytes(StandardCharsets.UTF_8)).build();
+
+                } else if (request.getMethod().equals("POST")) { //Create a new form
+                    formService.createForm(target.substring(target.lastIndexOf("/") + 1), request.getBody());
+
+                    response = new Response.Builder()
+                            .status(HttpStatus.CREATED).build();
+
+                } else if (request.getMethod().equals("PUT")) { //Update a form
+                    JsonObject body = JsonParser.parseString(request.getBody()).getAsJsonObject();
+                    for (String key: body.keySet()) {
+                        formService.updateForm(target.substring(target.lastIndexOf("/") + 1), key, body.get(key).getAsString());
+                    }
+
+                    response = new Response.Builder()
+                            .status(HttpStatus.OK).build();
+                } else {
+                    throw new MethodNotAllowedException("Method" + request.getMethod() + " is not allowed for target " + target);
+                }
+
+            } else if (target.startsWith("/models/jobs")) { //Jobs
+                JobServiceInterface jobService = new JobService();
+
+                if (request.getMethod().equals("GET")) { //Get job
+                    String job = jobService.getJob(target.substring(target.lastIndexOf("/") + 1));
+
+                    response = new Response.Builder()
+                            .status(HttpStatus.OK).contentType("application/json")
+                            .body(job.getBytes(StandardCharsets.UTF_8)).build();
+                } else if (request.getMethod().equals("POST")) { //Create job
+                    jobService.createJob(target.substring(target.lastIndexOf("/") + 1));
+
+                }
+
+            }
+
+
+            //Route based on a set of predefined targets
+            switch (target) {
+                case "/models/login":
+                    if (request.getMethod().equals("POST")) { //Only allow POST requests to login
+                        response = server.userLogin(request);
+                    } else {
+                        response = server.methodNotAllowed(request);
+                    }
+                    break;
+                case "/models/registerUser":
+                    if (request.getMethod().equals("POST")) { //Only allow POST requests to registerUser
+                        response = server.registerUser(request);
+                    } else {
+                        response = server.methodNotAllowed(request);
+                    }
+                    break;
+                case "/models/checkConnection":
+                    if (request.getMethod().equals("GET")) { //Only allow GET requests to checkConnection
+                        response = server.checkConnectionResponse();
+                    } else {
+                        response = server.methodNotAllowed(request);
+                    }
+                    break;
+                default:
+                    System.out.println("Error in Router.routeRequest(): Unrecognised target");
+                    System.out.println(target);
+                    response = server.unrecognisedTarget(target);
+            }
+
+            return response;
+            //TODO:
+        } catch (MethodNotAllowedException e) { //Method used is either not allowed for the target or is unrecognised
+            throw new RuntimeException(e);
+        } catch (ItemNotFoundException e) { //The item requested was not found in the database
+            throw new RuntimeException(e);
+        }
     }
 
 }
