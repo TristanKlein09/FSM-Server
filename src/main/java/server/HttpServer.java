@@ -227,6 +227,7 @@ public class HttpServer {
      * @param target The target the user is trying to access.
      * @return {@link Response} with status code 404 and body "Target: ... not found"
      */
+    @Deprecated
     public Response unrecognisedTarget(String target) {
 //        return new HttpResponse(HttpStatus.NOT_FOUND, "text/plain", "keep-alive", ("Target: " + target + " not found").getBytes(StandardCharsets.UTF_8));
         return new Response.Builder()
@@ -239,6 +240,7 @@ public class HttpServer {
      * @param request
      * @return {@link Response} with status code 405 and body "Method: ... not allowed with target: ..."
      */
+    @Deprecated
     public Response methodNotAllowed(HttpRequest request) {
 //        return new HttpResponse(HttpStatus.METHOD_NOT_ALLOWED, "text/plain", "keep-alive",
 //                ("Method: " + request.getMethod() + " not allowed with target: " + request.getTarget()).getBytes(StandardCharsets.UTF_8));

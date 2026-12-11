@@ -65,13 +65,7 @@ public class JobTest {
                     "form_name": "TestForm"
                 }""";
 
-        String form = """
-            {
-                "form_name": "TestForm"
-            }
-            """;
-
-        jobService.createJob(jobContent, form);
+        jobService.createJob(jobContent);
 
         //Asserts for just the job db
         assertEquals("Test Job", TestHelper.getValueFromDb(this.url,"SELECT title FROM jobs"));
@@ -125,13 +119,7 @@ public class JobTest {
                     "form_name": "TestForm"
                 }""";
 
-        String form = """
-            {
-                "form_name": "TestForm"
-            }
-            """;
-
-        jobService.createJob(jobContent, form);
+        jobService.createJob(jobContent);
 
         //New job content to update the existing job with
         String updatedJobContent = """
@@ -212,13 +200,7 @@ public class JobTest {
                     "form_name": "TestForm"
                 }""";
 
-        String form = """
-            {
-                "form_name": "TestForm"
-            }
-            """;
-
-        jobService.createJob(jobContent, form);
+        jobService.createJob(jobContent);
 
         //Get the job from the database`
         String jobResult = jobService.getJob("Test Job");

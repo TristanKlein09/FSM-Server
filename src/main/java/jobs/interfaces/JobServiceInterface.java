@@ -4,7 +4,7 @@ public interface JobServiceInterface {
     //Create a job
     //Adds a job to the database
     //Associates a certain form with it
-    public void createJob(String content, String form) throws database.exceptions.ItemNotFoundException;
+    public void createJob(String content) throws database.exceptions.ItemNotFoundException;
 
 
     //Update a job - the full content will be passed through as a JSON string, so it is only overwriting the whole job

@@ -20,13 +20,13 @@ public class JobService implements JobServiceInterface {
      * Creates a job in the database. It takes the full content of the job in JSON format as a String and adds the
      * address and job into separate tables that are linked together.
      * @param jobContent Contents of the job in JSON format but as a String
-     * @param form Contents of the form in JSON format but as a String
+     * @param formName Name of the form that is linked to the job.
      */
     @Override
-    public void createJob(String jobContent, String form) throws ItemNotFoundException {
+    public void createJob(String jobContent) throws ItemNotFoundException {
         //Convert to JSON - will be easier to get values and store them in the database
         JsonObject jobJsonObject = JsonParser.parseString(jobContent).getAsJsonObject();
-        JsonObject formJsonObject = JsonParser.parseString(form).getAsJsonObject();
+        //JsonObject formJsonObject = JsonParser.parseString(form).getAsJsonObject();
 
         //SQL statements
         try {
@@ -108,13 +108,13 @@ public class JobService implements JobServiceInterface {
             //TODO: Check for user not found error
         }
 
-        try {
-            //Create form
-            FormServiceInterface formService = new FormService();
-            formService.createForm(formJsonObject.get("form_name").getAsString(), form);
-        } catch (Exception e) {
-            e.printStackTrace();
-        }
+//        try {
+//            //Create form
+//            FormServiceInterface formService = new FormService();
+//            formService.createForm(formJsonObject.get("form_name").getAsString(), formName);
+//        } catch (Exception e) {
+//            e.printStackTrace();
+//        }
     }
 
     /**

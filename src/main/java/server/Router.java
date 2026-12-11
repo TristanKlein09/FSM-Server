@@ -2,6 +2,7 @@ package server;
 
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
+import com.sun.jdi.Method;
 import database.exceptions.ItemNotFoundException;
 import forms.implementation.FormService;
 import forms.interfaces.FormServiceInterface;
@@ -11,6 +12,7 @@ import models.network.HttpRequest;
 import models.network.HttpStatus;
 import models.network.response.Response;
 import server.exceptions.MethodNotAllowedException;
+import server.exceptions.UnrecognisedTargetException;
 
 import java.io.BufferedReader;
 import java.io.IOException;
@@ -81,8 +83,13 @@ public class Router {
                 } else if (request.getMethod().equals("POST")) { //Create job
                     jobService.createJob(target.substring(target.lastIndexOf("/") + 1));
 
+                    response = new Response.Builder()
+                            .status(HttpStatus.CREATED).build();
+                } else if (request.getMethod().equals("PUT")) { //Update job
+                    jobService.updateJob(request.getBody());
+                } else {
+                    throw new MethodNotAllowedException("Method" + request.getMethod() + " is not allowed for target " + target);
                 }
-
             }
 
 
@@ -92,36 +99,48 @@ public class Router {
                     if (request.getMethod().equals("POST")) { //Only allow POST requests to login
                         response = server.userLogin(request);
                     } else {
-                        response = server.methodNotAllowed(request);
+                        throw new MethodNotAllowedException("Method" + request.getMethod() + " is not allowed for target " + target);
                     }
                     break;
                 case "/models/registerUser":
                     if (request.getMethod().equals("POST")) { //Only allow POST requests to registerUser
                         response = server.registerUser(request);
                     } else {
-                        response = server.methodNotAllowed(request);
+                        throw new MethodNotAllowedException("Method" + request.getMethod() + " is not allowed for target " + target);
                     }
                     break;
                 case "/models/checkConnection":
                     if (request.getMethod().equals("GET")) { //Only allow GET requests to checkConnection
                         response = server.checkConnectionResponse();
                     } else {
-                        response = server.methodNotAllowed(request);
+                        throw new MethodNotAllowedException("Method" + request.getMethod() + " is not allowed for target " + target);
                     }
                     break;
                 default:
                     System.out.println("Error in Router.routeRequest(): Unrecognised target");
                     System.out.println(target);
-                    response = server.unrecognisedTarget(target);
+                    throw new UnrecognisedTargetException("Target: " + target + " is not recognised by the server");
             }
 
             return response;
-            //TODO:
+
         } catch (MethodNotAllowedException e) { //Method used is either not allowed for the target or is unrecognised
-            throw new RuntimeException(e);
+            return new Response.Builder()
+                    .status(HttpStatus.METHOD_NOT_ALLOWED)
+                    .body(("Method: " + request.getMethod() + " not allowed with target: " + request.getTarget()).getBytes(StandardCharsets.UTF_8))
+                    .build();
         } catch (ItemNotFoundException e) { //The item requested was not found in the database
-            throw new RuntimeException(e);
+            return new Response.Builder()
+                    .status(HttpStatus.NOT_FOUND)
+                    .body(("Item not found: " + e.getMessage()).getBytes(StandardCharsets.UTF_8)).build();
+        } catch (UnrecognisedTargetException e) {
+            return new Response.Builder()
+                    .status(HttpStatus.NOT_FOUND)
+                    .body(("Target: " + target + " not found").getBytes(StandardCharsets.UTF_8)).build();
+        } catch (SQLException e) {
+            return new Response.Builder()
+                    .status(HttpStatus.INTERNAL_SERVER_ERROR)
+                    .body(e.getMessage().getBytes(StandardCharsets.UTF_8)).build();
         }
     }
-
 }
