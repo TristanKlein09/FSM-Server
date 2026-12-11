@@ -43,20 +43,25 @@ public class Router {
 
         try {
             //Route for forms and jobs. We put these first as they are more likely to be used than the other ones
-            if (target.startsWith("/modles/forms/")) {
+            if (target.startsWith("/models/forms/")) {
                 FormServiceInterface formService = new FormService();
 
                 if (request.getMethod().equals("GET")) { //Get a form
                     String form = formService.requestForm(target.substring(target.lastIndexOf("/") + 1));
 
-                    response = new Response.Builder()
+//                    response = new Response.Builder()
+//                            .status(HttpStatus.OK).contentType("application/json")
+//                            .body(form.getBytes(StandardCharsets.UTF_8)).build();
+                    return new Response.Builder()
                             .status(HttpStatus.OK).contentType("application/json")
                             .body(form.getBytes(StandardCharsets.UTF_8)).build();
 
                 } else if (request.getMethod().equals("POST")) { //Create a new form
                     formService.createForm(target.substring(target.lastIndexOf("/") + 1), request.getBody());
 
-                    response = new Response.Builder()
+//                    response = new Response.Builder()
+//                            .status(HttpStatus.CREATED).build();
+                    return response = new Response.Builder()
                             .status(HttpStatus.CREATED).build();
 
                 } else if (request.getMethod().equals("PUT")) { //Update a form
@@ -65,7 +70,9 @@ public class Router {
                         formService.updateForm(target.substring(target.lastIndexOf("/") + 1), key, body.get(key).getAsString());
                     }
 
-                    response = new Response.Builder()
+//                    response = new Response.Builder()
+//                            .status(HttpStatus.OK).build();
+                    return response = new Response.Builder()
                             .status(HttpStatus.OK).build();
                 } else {
                     throw new MethodNotAllowedException("Method" + request.getMethod() + " is not allowed for target " + target);
@@ -77,16 +84,25 @@ public class Router {
                 if (request.getMethod().equals("GET")) { //Get job
                     String job = jobService.getJob(target.substring(target.lastIndexOf("/") + 1));
 
-                    response = new Response.Builder()
+//                    response = new Response.Builder()
+//                            .status(HttpStatus.OK).contentType("application/json")
+//                            .body(job.getBytes(StandardCharsets.UTF_8)).build();
+                    return new Response.Builder()
                             .status(HttpStatus.OK).contentType("application/json")
                             .body(job.getBytes(StandardCharsets.UTF_8)).build();
                 } else if (request.getMethod().equals("POST")) { //Create job
-                    jobService.createJob(target.substring(target.lastIndexOf("/") + 1));
+                    jobService.createJob(request.getBody());
 
-                    response = new Response.Builder()
+//                    response = new Response.Builder()
+//                            .status(HttpStatus.CREATED).build();
+                    return new Response.Builder()
                             .status(HttpStatus.CREATED).build();
                 } else if (request.getMethod().equals("PUT")) { //Update job
                     jobService.updateJob(request.getBody());
+//                    response = new Response.Builder()
+//                            .status(HttpStatus.OK).build();
+                    return new Response.Builder()
+                            .status(HttpStatus.OK).build();
                 } else {
                     throw new MethodNotAllowedException("Method" + request.getMethod() + " is not allowed for target " + target);
                 }
@@ -97,32 +113,30 @@ public class Router {
             switch (target) {
                 case "/models/login":
                     if (request.getMethod().equals("POST")) { //Only allow POST requests to login
-                        response = server.userLogin(request);
+                        //response = server.userLogin(request);
+                        return server.userLogin(request);
                     } else {
                         throw new MethodNotAllowedException("Method" + request.getMethod() + " is not allowed for target " + target);
                     }
-                    break;
                 case "/models/registerUser":
                     if (request.getMethod().equals("POST")) { //Only allow POST requests to registerUser
-                        response = server.registerUser(request);
+                        //response = server.registerUser(request);
+                        return server.registerUser(request);
                     } else {
                         throw new MethodNotAllowedException("Method" + request.getMethod() + " is not allowed for target " + target);
                     }
-                    break;
                 case "/models/checkConnection":
                     if (request.getMethod().equals("GET")) { //Only allow GET requests to checkConnection
-                        response = server.checkConnectionResponse();
+                        //response = server.checkConnectionResponse();
+                        return server.checkConnectionResponse();
                     } else {
                         throw new MethodNotAllowedException("Method" + request.getMethod() + " is not allowed for target " + target);
                     }
-                    break;
                 default:
                     System.out.println("Error in Router.routeRequest(): Unrecognised target");
                     System.out.println(target);
                     throw new UnrecognisedTargetException("Target: " + target + " is not recognised by the server");
             }
-
-            return response;
 
         } catch (MethodNotAllowedException e) { //Method used is either not allowed for the target or is unrecognised
             return new Response.Builder()

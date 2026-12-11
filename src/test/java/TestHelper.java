@@ -1,16 +1,25 @@
+import database.exceptions.ItemNotFoundException;
 import database.implementations.SQLDatabaseConnectionProvider;
+import database.implementations.SQLDatabaseInitialiser;
+import database.interfaces.DatabaseInitialiser;
+import forms.implementation.FormService;
+import forms.interfaces.FormServiceInterface;
+import jobs.implementation.JobService;
+import jobs.interfaces.JobServiceInterface;
+import login.AuthService;
+import models.login.Permissions;
+import models.login.User;
 import models.network.HttpRequest;
 import models.network.HttpResponse;
 import models.network.response.Response;
 import org.mindrot.jbcrypt.BCrypt;
 import server.Router;
+import util.Util;
 
 import java.io.BufferedReader;
 import java.io.StringReader;
-import java.sql.Connection;
-import java.sql.PreparedStatement;
-import java.sql.ResultSet;
-import java.sql.Statement;
+import java.sql.*;
+import java.util.concurrent.ExecutionException;
 
 /**
     A class that contains methods that are used in the unit tests.
@@ -19,6 +28,24 @@ public class TestHelper {
 
     //Creates a temporary database that will be used in the unit tests.
     private static final String TEST_DB_URL = "jdbc:sqlite:test_users.sqlite";
+    static final String testJobContent = """
+                {
+                    "title": "TestJob",
+                    "description": "Test description",
+                    "address_line_1": "Test address line 1",
+                    "address_line_2": "Test address line 2",
+                    "city": "Test city",
+                    "post_code": "Test post code",
+                    "priority": "Test priority",
+                    "status": "Test status",
+                    "scheduled_start_time": "2026-12-05 09:00:00",
+                    "scheduled_end_time": "2026-12-05 11:00:00",
+                    "actual_start_time": "2026-12-05 09:00:00",
+                    "actual_end_time": "2026-12-05 11:00:00",
+                    "assigned_to": "technician",
+                    "created_by": "admin",
+                    "form_name": "TestForm"
+                }""";
 
     //Between each test the database should be reset, so that the tests don't interfere with each other
     public static void resetTestDatabase() throws Exception {
@@ -32,12 +59,16 @@ public class TestHelper {
 
 
             //Deleting the tables if they exist
+            statement.execute("DROP TABLE IF EXISTS jobs");
+            statement.execute("DROP TABLE IF EXISTS addresses");
             statement.execute("DROP TABLE IF EXISTS userLogins");
             statement.execute("DROP TABLE IF EXISTS users");
 
             //Creating new empty tables
             statement.execute("CREATE TABLE userLogins (user_id INTEGER PRIMARY KEY AUTOINCREMENT, username TEXT NOT NULL, password_hash TEXT NOT NULL)");
             statement.execute("CREATE TABLE users (id INTEGER PRIMARY KEY, first_name TEXT, last_name TEXT, permission TEXT)");
+            statement.execute("CREATE TABLE addresses (address_id INTEGER PRIMARY KEY AUTOINCREMENT, address_line_1 TEXT NOT NULL, address_line_2 TEXT, city TEXT NOT NULL, post_code TEXT NOT NULL)");
+            statement.execute("CREATE TABLE jobs (job_id INTEGER PRIMARY KEY AUTOINCREMENT, title TEXT NOT NULL, description TEXT, address INTEGER NOT NULL, priority TEXT NOT NULL, status TEXT NOT NULL, scheduled_start_time DATETIME NOT NULL, scheduled_end_time DATETIME NOT NULL, actual_start_time DATETIME NOT NULL, actual_end_time DATETIME NOT NULL, assigned_to INTEGER NOT NULL, created_by INTEGER NOT NULL, form_name TEXT NOT NULL, FOREIGN KEY(address) REFERENCES addresses(address_id))");
         } catch (Exception e) {
             e.printStackTrace();
             System.out.println("Error resetting test database: " + e.getMessage());
@@ -64,6 +95,8 @@ public class TestHelper {
             //Creating new empty tables
             statement.execute("CREATE TABLE userLogins (user_id INTEGER PRIMARY KEY AUTOINCREMENT, username TEXT NOT NULL, password_hash TEXT NOT NULL)");
             statement.execute("CREATE TABLE users (id INTEGER PRIMARY KEY, first_name TEXT, last_name TEXT, permission TEXT)");
+            statement.execute("CREATE TABLE addresses (address_id INTEGER PRIMARY KEY AUTOINCREMENT, address_line_1 TEXT NOT NULL, address_line_2 TEXT, city TEXT NOT NULL, post_code TEXT NOT NULL)");
+            statement.execute("CREATE TABLE jobs (job_id INTEGER PRIMARY KEY AUTOINCREMENT, title TEXT NOT NULL, description TEXT, address INTEGER NOT NULL, priority TEXT NOT NULL, status TEXT NOT NULL, scheduled_start_time DATETIME NOT NULL, scheduled_end_time DATETIME NOT NULL, actual_start_time DATETIME NOT NULL, actual_end_time DATETIME NOT NULL, assigned_to INTEGER NOT NULL, created_by INTEGER NOT NULL, form_name TEXT NOT NULL, FOREIGN KEY(address) REFERENCES addresses(address_id))");
         } catch (Exception e) {
             e.printStackTrace();
             System.out.println("Error resetting test database: " + e.getMessage());
@@ -139,5 +172,48 @@ public class TestHelper {
             results.next();
             return results.getString(1);
         }
+    }
+
+    //Creates a test job in the database
+
+    /**
+     * Creates a test job in the database with the content:
+     * "title": "Test Job",
+     *                     "description": "Test description",
+     *                     "address_line_1": "Test address line 1",
+     *                     "address_line_2": "Test address line 2",
+     *                     "city": "Test city",
+     *                     "post_code": "Test post code",
+     *                     "priority": "Test priority",
+     *                     "status": "Test status",
+     *                     "scheduled_start_time": "2026-12-05 09:00:00",
+     *                     "scheduled_end_time": "2026-12-05 11:00:00",
+     *                     "actual_start_time": "2026-12-05 09:00:00",
+     *                     "actual_end_time": "2026-12-05 11:00:00",
+     *                     "assigned_to": "technician",
+     *                     "created_by": "admin",
+     *                     "form_name": "TestForm"
+     * @throws SQLException
+     * @throws ItemNotFoundException
+     */
+    public static void createTestJob() throws SQLException, ItemNotFoundException, ExecutionException, InterruptedException {
+        JobServiceInterface jobService = new JobService();
+
+        //Create two default users for the job to be assigned to and created by
+        AuthService authService = new AuthService();
+        authService.registerUser(new User("admin", Util.hashPlainText("admin"), "Admin", "Admin", Permissions.ADMIN));
+        authService.registerUser(new User("technician", Util.hashPlainText("technician"), "Technician", "Technician", Permissions.TECHNICIAN));
+
+        jobService.createJob(testJobContent);
+    }
+
+    //Creates a test form
+
+    /**
+     * Creates a test form. The name is: "testForm" and the content is "Test form"
+     */
+    public static void createTestForm() {
+        FormServiceInterface formService = new FormService();
+        formService.createForm("testForm", "Test form");
     }
 }
