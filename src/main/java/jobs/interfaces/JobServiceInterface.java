@@ -1,5 +1,8 @@
 package jobs.interfaces;
 
+import database.exceptions.DatabaseConnectionException;
+import database.exceptions.ItemNotFoundException;
+
 public interface JobServiceInterface {
     //Create a job
     //Adds a job to the database
@@ -13,6 +16,7 @@ public interface JobServiceInterface {
     //Get job info
     public String getJob(String name) throws database.exceptions.ItemNotFoundException;
 
+    public String getAllJobs() throws java.sql.SQLException, DatabaseConnectionException, ItemNotFoundException;
 
     //Create a form
     //Update a form

@@ -2,6 +2,7 @@ package jobs.implementation;
 
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
+import database.exceptions.DatabaseConnectionException;
 import database.exceptions.ItemNotFoundException;
 import database.implementations.SQLDatabaseConnectionProvider;
 import database.interfaces.DatabaseConnectionProvider;
@@ -107,14 +108,6 @@ public class JobService implements JobServiceInterface {
 
             //TODO: Check for user not found error
         }
-
-//        try {
-//            //Create form
-//            FormServiceInterface formService = new FormService();
-//            formService.createForm(formJsonObject.get("form_name").getAsString(), formName);
-//        } catch (Exception e) {
-//            e.printStackTrace();
-//        }
     }
 
     /**
@@ -294,6 +287,41 @@ public class JobService implements JobServiceInterface {
             e.printStackTrace();
         }
 
+        System.out.println("Get job: " + jsonJob.toString());
+
         return jsonJob.toString();
+    }
+
+    /**
+     * This function returns all the jobs in the database as json, each separated by a new line
+     * @return A String containing all the jobs
+     * @throws DatabaseConnectionException Throws this when it has failed to establish a connection to the database
+     * @throws SQLException Throws this when an issue has occurred with executing SQL queries
+     * @throws ItemNotFoundException Throws this when there has been an issue locating an item in the database
+     */
+    @Override
+    public String getAllJobs() throws DatabaseConnectionException, SQLException, ItemNotFoundException {
+        String allJobs = "";
+        Connection connection = null;
+        try {
+            DatabaseConnectionProvider connectionProvider = new SQLDatabaseConnectionProvider();
+            connection = connectionProvider.connectToDb(SQLDatabaseConnectionProvider.dbUrl);
+        } catch (SQLException e) {
+            //TODO: Add the database connection exception
+            throw new DatabaseConnectionException("Unable to connect to the database");
+        }
+
+        //Get the job information from the jobs table
+        String getAllJobs = "SELECT title FROM jobs";
+        PreparedStatement prepStmtJob = null;
+        prepStmtJob = connection.prepareStatement(getAllJobs);
+        ResultSet rsJob = prepStmtJob.executeQuery();
+
+        while (rsJob.next()) { //Iterates until the end of the ResultSet is reached
+            String job = getJob(rsJob.getString("title"));
+            allJobs += (job + "\n"); //Concatenate the job with a new line at the end
+        }
+
+        return allJobs;
     }
 }

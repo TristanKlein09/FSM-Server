@@ -19,6 +19,7 @@ import java.nio.file.Path;
 import java.sql.SQLException;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 public class JobTest {
     private final String url = "jdbc:sqlite:init_test.sqlite";
@@ -212,5 +213,33 @@ public class JobTest {
 
 
         assertEquals(expectedJobElement, actualJobElement);
+    }
+
+    @Test
+    @Order(4)
+    @DisplayName("J4: Get all jobs (valid)")
+    void getAllJobs() throws Exception {
+        DatabaseInitialiser init = new SQLDatabaseInitialiser();
+        init.initDatabase();
+
+        JobServiceInterface jobService = new JobService();
+        jobService.createJob(TestHelper.testJobContent);
+        jobService.createJob(TestHelper.testJobContent.replace("\"TestJob\"", "\"SecondJob\""));
+
+        String[] jobs = jobService.getAllJobs().trim().split("\\R");
+
+        assertEquals(2, jobs.length);
+
+        boolean foundTestJob = false;
+        boolean foundSecondJob = false;
+        for (String job : jobs) {
+            String title = JsonParser.parseString(job).getAsJsonObject()
+                    .get("title").getAsString();
+            foundTestJob |= title.equals("TestJob");
+            foundSecondJob |= title.equals("SecondJob");
+        }
+
+        assertTrue(foundTestJob);
+        assertTrue(foundSecondJob);
     }
 }

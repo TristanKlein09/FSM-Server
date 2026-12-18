@@ -163,4 +163,40 @@ class RouterTest {
         assertEquals("Updated Test description", TestHelper.getValue(
                 "SELECT description FROM jobs"));
     }
+
+    @Test
+    @DisplayName("Ro10: GET all jobs returns 200 and all job content (valid)")
+    void getAllJobs() throws Exception {
+        DatabaseInitialiser init = new SQLDatabaseInitialiser();
+        init.initDatabase();
+
+        AuthService authService = new AuthService();
+        authService.registerUser(new User(
+                "technician", Util.hashPlainText("technician"),
+                "Technician", "Technician", Permissions.TECHNICIAN));
+
+        TestHelper.sendRequest("POST /models/jobs HTTP/1.1", TestHelper.testJobContent);
+        TestHelper.sendRequest(
+                "POST /models/jobs HTTP/1.1",
+                TestHelper.testJobContent.replace("\"TestJob\"", "\"SecondJob\""));
+
+        Response response = TestHelper.sendRequest("GET /models/jobs HTTP/1.1", "");
+        String[] jobs = new String(response.getBody(), StandardCharsets.UTF_8)
+                .trim().split("\\R");
+
+        assertEquals(HttpStatus.OK, response.getStatus());
+        assertEquals(2, jobs.length);
+
+        boolean foundTestJob = false;
+        boolean foundSecondJob = false;
+        for (String job : jobs) {
+            String title = JsonParser.parseString(job).getAsJsonObject()
+                    .get("title").getAsString();
+            foundTestJob |= title.equals("TestJob");
+            foundSecondJob |= title.equals("SecondJob");
+        }
+
+        assertTrue(foundTestJob);
+        assertTrue(foundSecondJob);
+    }
 }

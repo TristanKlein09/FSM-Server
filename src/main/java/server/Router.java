@@ -3,6 +3,7 @@ package server;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import com.sun.jdi.Method;
+import database.exceptions.DatabaseConnectionException;
 import database.exceptions.ItemNotFoundException;
 import forms.implementation.FormService;
 import forms.interfaces.FormServiceInterface;
@@ -49,18 +50,12 @@ public class Router {
                 if (request.getMethod().equals("GET")) { //Get a form
                     String form = formService.requestForm(target.substring(target.lastIndexOf("/") + 1));
 
-//                    response = new Response.Builder()
-//                            .status(HttpStatus.OK).contentType("application/json")
-//                            .body(form.getBytes(StandardCharsets.UTF_8)).build();
                     return new Response.Builder()
                             .status(HttpStatus.OK).contentType("application/json")
                             .body(form.getBytes(StandardCharsets.UTF_8)).build();
 
                 } else if (request.getMethod().equals("POST")) { //Create a new form
                     formService.createForm(target.substring(target.lastIndexOf("/") + 1), request.getBody());
-
-//                    response = new Response.Builder()
-//                            .status(HttpStatus.CREATED).build();
                     return response = new Response.Builder()
                             .status(HttpStatus.CREATED).build();
 
@@ -70,8 +65,6 @@ public class Router {
                         formService.updateForm(target.substring(target.lastIndexOf("/") + 1), key, body.get(key).getAsString());
                     }
 
-//                    response = new Response.Builder()
-//                            .status(HttpStatus.OK).build();
                     return response = new Response.Builder()
                             .status(HttpStatus.OK).build();
                 } else {
@@ -81,26 +74,24 @@ public class Router {
             } else if (target.startsWith("/models/jobs")) { //Jobs
                 JobServiceInterface jobService = new JobService();
 
+                if (target.equals("/models/jobs") && request.getMethod().equals("GET")) {
+                    String allJobs = jobService.getAllJobs();
+                    return new Response.Builder()
+                            .status(HttpStatus.OK).contentType("application/json")
+                            .body(allJobs.getBytes(StandardCharsets.UTF_8)).build();
+                }
+
                 if (request.getMethod().equals("GET")) { //Get job
                     String job = jobService.getJob(target.substring(target.lastIndexOf("/") + 1));
-
-//                    response = new Response.Builder()
-//                            .status(HttpStatus.OK).contentType("application/json")
-//                            .body(job.getBytes(StandardCharsets.UTF_8)).build();
                     return new Response.Builder()
                             .status(HttpStatus.OK).contentType("application/json")
                             .body(job.getBytes(StandardCharsets.UTF_8)).build();
                 } else if (request.getMethod().equals("POST")) { //Create job
                     jobService.createJob(request.getBody());
-
-//                    response = new Response.Builder()
-//                            .status(HttpStatus.CREATED).build();
                     return new Response.Builder()
                             .status(HttpStatus.CREATED).build();
                 } else if (request.getMethod().equals("PUT")) { //Update job
                     jobService.updateJob(request.getBody());
-//                    response = new Response.Builder()
-//                            .status(HttpStatus.OK).build();
                     return new Response.Builder()
                             .status(HttpStatus.OK).build();
                 } else {
@@ -113,21 +104,18 @@ public class Router {
             switch (target) {
                 case "/models/login":
                     if (request.getMethod().equals("POST")) { //Only allow POST requests to login
-                        //response = server.userLogin(request);
                         return server.userLogin(request);
                     } else {
                         throw new MethodNotAllowedException("Method" + request.getMethod() + " is not allowed for target " + target);
                     }
                 case "/models/registerUser":
                     if (request.getMethod().equals("POST")) { //Only allow POST requests to registerUser
-                        //response = server.registerUser(request);
                         return server.registerUser(request);
                     } else {
                         throw new MethodNotAllowedException("Method" + request.getMethod() + " is not allowed for target " + target);
                     }
                 case "/models/checkConnection":
                     if (request.getMethod().equals("GET")) { //Only allow GET requests to checkConnection
-                        //response = server.checkConnectionResponse();
                         return server.checkConnectionResponse();
                     } else {
                         throw new MethodNotAllowedException("Method" + request.getMethod() + " is not allowed for target " + target);
@@ -151,7 +139,7 @@ public class Router {
             return new Response.Builder()
                     .status(HttpStatus.NOT_FOUND)
                     .body(("Target: " + target + " not found").getBytes(StandardCharsets.UTF_8)).build();
-        } catch (SQLException e) {
+        } catch (SQLException | DatabaseConnectionException e) {
             return new Response.Builder()
                     .status(HttpStatus.INTERNAL_SERVER_ERROR)
                     .body(e.getMessage().getBytes(StandardCharsets.UTF_8)).build();
